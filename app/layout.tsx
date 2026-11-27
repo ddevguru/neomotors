@@ -34,8 +34,10 @@ export const viewport: Viewport = {
 }
 
 import { StoreProvider } from '@/context/store-context'
+import { AuthProvider } from '@/context/auth-context'
 import { CartDrawer } from '@/components/ui/cart-drawer'
 import { SearchModal } from '@/components/ui/search-modal'
+import { AuthModal } from '@/components/ui/auth-modal'
 import { ToastNotification } from '@/components/ui/toast-notification'
 
 export default function RootLayout({
@@ -60,12 +62,15 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased bg-[#0a0709] text-white">
-        <StoreProvider>
-          {children}
-          <CartDrawer />
-          <SearchModal />
-          <ToastNotification />
-        </StoreProvider>
+        <AuthProvider>
+          <StoreProvider>
+            {children}
+            <CartDrawer />
+            <SearchModal />
+            <AuthModal />
+            <ToastNotification />
+          </StoreProvider>
+        </AuthProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

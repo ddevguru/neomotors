@@ -2,16 +2,27 @@
 
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Trash2, Plus, Minus, ArrowRight, ShoppingBag, ShieldCheck, Truck } from 'lucide-react'
+import { X, Trash2, Plus, Minus, ArrowRight, ShoppingBag, ShieldCheck, Truck, Lock } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useStore } from '@/context/store-context'
+import { useAuth } from '@/context/auth-context'
 
 export function CartDrawer() {
+  const router = useRouter()
   const { cart, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity, cartCount, cartTotal } = useStore()
+  const { requireAuth, isAuthenticated } = useAuth()
 
   const freeShippingThreshold = 3000
   const progressPercent = Math.min(100, Math.round((cartTotal / freeShippingThreshold) * 100))
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - cartTotal)
+
+  const handleProceedToCheckout = () => {
+    setIsCartOpen(false)
+    requireAuth(() => {
+      router.push('/cart')
+    }, 'Sign in or register to complete your purchase')
+  }
 
   return (
     <AnimatePresence>
@@ -96,11 +107,10 @@ export function CartDrawer() {
                   <Link
                     href="/catalog"
                     onClick={() => setIsCartOpen(false)}
-                    className="btn-pill-white px-6 py-2.5 rounded-full font-bold text-xs tracking-wider uppercase inline-flex items-center gap-2 shadow-lg hover:scale-105 transition-all"
-                    style={{ backgroundColor: '#ffffff', color: '#000000' }}
+                    className="px-7 py-3 rounded-full !bg-white hover:!bg-[#ff99ac] !text-black font-extrabold text-xs tracking-wider uppercase inline-flex items-center justify-center gap-2 shadow-2xl hover:scale-105 transition-all cursor-pointer"
                   >
-                    <span className="font-bold tracking-wider" style={{ color: '#000000' }}>Browse Archive</span>
-                    <ArrowRight className="w-3.5 h-3.5" style={{ color: '#000000' }} />
+                    <span className="!text-black !text-[12px] font-black tracking-wider uppercase">Browse Archive</span>
+                    <ArrowRight className="w-4 h-4 !text-black stroke-[3]" />
                   </Link>
                 </div>
               ) : (
@@ -201,13 +211,15 @@ export function CartDrawer() {
                 </div>
 
                 <div className="pt-2 space-y-2">
-                  <Link
-                    href="/cart"
-                    onClick={() => setIsCartOpen(false)}
-                    className="w-full py-3.5 px-6 rounded-full bg-gradient-to-r from-[#8A1538] to-[#5C1422] text-white font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 hover:brightness-110 transition-all shadow-[0_10px_25px_rgba(138,21,56,0.35)]"
+                  <button
+                    type="button"
+                    onClick={handleProceedToCheckout}
+                    className="w-full py-3.5 px-6 rounded-full bg-gradient-to-r from-[#8A1538] to-[#5C1422] text-white font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 hover:brightness-110 transition-all shadow-[0_10px_25px_rgba(138,21,56,0.35)] cursor-pointer"
                   >
-                    View Bag &amp; Checkout <ArrowRight className="w-4 h-4" />
-                  </Link>
+                    {!isAuthenticated && <Lock className="w-3.5 h-3.5 text-[#ff99ac]" />}
+                    <span>{isAuthenticated ? 'View Bag & Checkout' : 'Sign In to Complete Purchase'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                   <button
                     onClick={() => setIsCartOpen(false)}
                     className="w-full py-2.5 text-center text-xs text-white/50 hover:text-white transition-colors"

@@ -1,8 +1,8 @@
 'use client'
 
-import React, { use, useState } from 'react'
+import React, { use, useState, useEffect } from 'react'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import {
   ArrowLeft,
@@ -16,21 +16,40 @@ import {
   RotateCcw,
   Check,
   Share2,
+  Lock,
 } from 'lucide-react'
 import { Navbar } from '@/components/ui/navbar'
 import { CinematicFooter } from '@/components/ui/motion-footer'
 import { PRODUCTS, Product } from '@/lib/data'
 import { useStore } from '@/context/store-context'
+import { useAuth } from '@/context/auth-context'
 
 export default function ProductDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
-  const product = PRODUCTS.find((p) => p.slug === resolvedParams.slug)
+  const router = useRouter()
+  const { addToCart, toggleWishlist, isWishlisted, showNotification } = useStore()
+  const { requireAuth, isAuthenticated } = useAuth()
 
+  const initialProduct = PRODUCTS.find((p) => p.slug === resolvedParams.slug)
+  const [liveProduct, setLiveProduct] = useState<Product | undefined>(initialProduct)
+
+  // Fetch live product from MySQL database if available
+  useEffect(() => {
+    fetch(`/api/products?slug=${encodeURIComponent(resolvedParams.slug)}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && json.data) {
+          setLiveProduct(json.data)
+        }
+      })
+      .catch(() => {})
+  }, [resolvedParams.slug])
+
+  const product = liveProduct || initialProduct
   if (!product) {
     notFound()
   }
 
-  const { addToCart, toggleWishlist, isWishlisted, showNotification } = useStore()
   const [activeImageIndex, setActiveImageIndex] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [openAccordion, setOpenAccordion] = useState<string | null>('provenance')
@@ -47,6 +66,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ slug: 
       navigator.clipboard.writeText(window.location.href)
       showNotification('Link copied to clipboard')
     }
+  }
+
+  const handleBuyNow = () => {
+    requireAuth(() => {
+      addToCart(product, quantity)
+      router.push('/cart')
+    }, 'Sign in or create an account to purchase this diecast specimen')
   }
 
   return (
@@ -183,7 +209,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ slug: 
               {product.description}
             </p>
 
-            {/* Quantity Selector & Add to Cart */}
+            {/* Quantity Selector, Add to Cart & Buy Now */}
             <div className="space-y-3 pt-2">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
                 <div className="flex items-center justify-center border border-white/15 rounded-full bg-white/5 px-3 py-1.5 self-center sm:self-auto">
@@ -205,10 +231,20 @@ export default function ProductDetailPage({ params }: { params: Promise<{ slug: 
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => addToCart(product, quantity)}
-                  className="flex-1 py-3.5 px-6 rounded-full bg-gradient-to-r from-[#8A1538] to-[#5C1422] text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-[0_10px_30px_rgba(138,21,56,0.4)] text-center"
+                  className="flex-1 py-3.5 px-6 rounded-full bg-gradient-to-r from-[#8A1538] to-[#5C1422] text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-[0_10px_30px_rgba(138,21,56,0.4)] text-center cursor-pointer"
                 >
                   <ShoppingBag className="w-4 h-4 text-[#ff99ac]" /> Allocate to Bag
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="py-3.5 px-6 rounded-full bg-white hover:bg-[#ff99ac] text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-2xl hover:scale-105 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-black" />
+                  <span>Buy Now</span>
                 </button>
               </div>
 

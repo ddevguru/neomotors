@@ -1,25 +1,48 @@
 'use client'
 
-import React, { use } from 'react'
+import React, { use, useState, useEffect } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Sparkles, Shield, Heart, ShoppingBag } from 'lucide-react'
 import { Navbar } from '@/components/ui/navbar'
 import { CinematicFooter } from '@/components/ui/motion-footer'
-import { COLLECTIONS, PRODUCTS } from '@/lib/data'
+import { COLLECTIONS, PRODUCTS, Collection, Product } from '@/lib/data'
 import { useStore } from '@/context/store-context'
 
 export default function CollectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
-  const collection = COLLECTIONS.find((c) => c.id === resolvedParams.id)
+  const initialCollection = COLLECTIONS.find((c) => c.id === resolvedParams.id)
+  const [collection, setCollection] = useState<Collection>(initialCollection || COLLECTIONS[0])
+  const [collectionProducts, setCollectionProducts] = useState<Product[]>(
+    PRODUCTS.filter((p) => p.collectionId === resolvedParams.id)
+  )
 
-  if (!collection) {
+  useEffect(() => {
+    fetch(`/api/products?collection=${encodeURIComponent(resolvedParams.id)}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          setCollectionProducts(json.data)
+        }
+      })
+      .catch(() => {})
+
+    fetch(`/api/collections?id=${encodeURIComponent(resolvedParams.id)}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && json.data) {
+          setCollection(json.data)
+        }
+      })
+      .catch(() => {})
+  }, [resolvedParams.id])
+
+  if (!initialCollection && !collection) {
     notFound()
   }
 
   const { addToCart, toggleWishlist, isWishlisted } = useStore()
-  const collectionProducts = PRODUCTS.filter((p) => p.collectionId === collection.id)
 
   return (
     <div className="min-h-screen bg-[#0c090b] text-[#f5f2eb] font-sans selection:bg-[#ff99ac] selection:text-black">

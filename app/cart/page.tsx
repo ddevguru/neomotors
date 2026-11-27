@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -15,13 +15,16 @@ import {
   ArrowLeft,
   CheckCircle2,
   Tag,
+  Lock,
 } from 'lucide-react'
 import { Navbar } from '@/components/ui/navbar'
 import { CinematicFooter } from '@/components/ui/motion-footer'
 import { useStore } from '@/context/store-context'
+import { useAuth } from '@/context/auth-context'
 
 export default function CartPage() {
   const { cart, removeFromCart, updateQuantity, clearCart, cartTotal, cartCount, showNotification } = useStore()
+  const { user, isAuthenticated, openAuthModal } = useAuth()
 
   const [promoCode, setPromoCode] = useState('')
   const [discountPercent, setDiscountPercent] = useState(0)
@@ -30,6 +33,7 @@ export default function CartPage() {
   const [includeAcrylicBox, setIncludeAcrylicBox] = useState(true)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
   const [orderComplete, setOrderComplete] = useState(false)
+  const [confirmedOrderId, setConfirmedOrderId] = useState<string>('')
 
   // Checkout form fields
   const [formData, setFormData] = useState({
@@ -41,6 +45,21 @@ export default function CartPage() {
     pincode: '',
     payment: 'upi',
   })
+
+  // Auto-populate customer fields when user logs in
+  useEffect(() => {
+    if (user) {
+      setFormData((prev) => ({
+        ...prev,
+        name: prev.name || user.name || '',
+        email: prev.email || user.email || '',
+        phone: prev.phone || user.phone || '',
+        address: prev.address || user.address || '',
+        city: prev.city || user.city || '',
+        pincode: prev.pincode || user.pincode || '',
+      }))
+    }
+  }, [user])
 
   const handleApplyPromo = () => {
     const code = promoCode.trim().toUpperCase()
@@ -57,12 +76,64 @@ export default function CartPage() {
   const discountAmount = Math.round((cartTotal * discountPercent) / 100)
   const grandTotal = Math.max(0, cartTotal - discountAmount + shippingCost)
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    // Strictly enforce collector sign-in before finalizing purchase
+    if (!isAuthenticated || !user) {
+      openAuthModal('signin', undefined, 'Sign in or create an account to authorize and place your order')
+      return
+    }
+
     if (!formData.name || !formData.email || !formData.address) {
       showNotification('Please fill in required shipping fields')
       return
     }
+
+    const orderPayload = {
+      user_id: user?.id || null,
+      customer_name: formData.name,
+      customer_email: formData.email,
+      customer_phone: formData.phone,
+      shipping_address: formData.address,
+      city: formData.city || 'Domestic Dispatch',
+      pincode: formData.pincode || '400001',
+      shipping_method: shippingMethod,
+      payment_method: formData.payment,
+      subtotal: cartTotal,
+      discount_amount: discountAmount,
+      shipping_fee: shippingCost,
+      grand_total: grandTotal,
+      items: cart.map((item) => ({
+        product_id: item.product.id,
+        product_name: item.product.name,
+        scale: item.product.scale || '1:64',
+        unit_price: item.product.price,
+        quantity: item.quantity,
+        image_url: item.product.image
+      }))
+    }
+
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL 
+        ? `${process.env.NEXT_PUBLIC_API_URL}/orders.php` 
+        : 'http://localhost:8000/backend/api/orders.php'
+      
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderPayload)
+      })
+      const result = await res.json()
+      if (result.success && result.data?.order_id) {
+        setConfirmedOrderId(result.data.order_id)
+      } else {
+        setConfirmedOrderId(`ORD-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`)
+      }
+    } catch (err) {
+      setConfirmedOrderId(`ORD-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`)
+    }
+
     setOrderComplete(true)
     clearCart()
   }
@@ -109,7 +180,7 @@ export default function CartPage() {
             <div className="p-4 rounded-xl bg-white/[0.03] border border-white/10 text-xs font-mono space-y-2 text-left">
               <div className="flex justify-between text-white/60">
                 <span>ORDER SERIAL NUMBER</span>
-                <span className="text-white font-bold">NM-2024-{Math.floor(100000 + Math.random() * 900000)}</span>
+                <span className="text-[#ff99ac] font-bold">{confirmedOrderId || `ORD-2026-${Math.floor(100000 + Math.random() * 900000)}`}</span>
               </div>
               <div className="flex justify-between text-white/60">
                 <span>ESTIMATED DELIVERY</span>
@@ -429,13 +500,54 @@ export default function CartPage() {
                 </div>
               </div>
 
-              {!isCheckingOut && (
-                <button
-                  onClick={() => setIsCheckingOut(true)}
-                  className="w-full py-4 rounded-full bg-gradient-to-r from-[#8A1538] to-[#5C1422] text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-xl"
-                >
-                  Proceed to Allocation Dispatch <ArrowRight className="w-4 h-4" />
-                </button>
+              {!isAuthenticated ? (
+                <div className="space-y-3 pt-2">
+                  <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs">
+                    <Lock className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="text-white block font-mono text-[11px] uppercase tracking-wider">
+                        Authentication Required
+                      </strong>
+                      <span className="text-white/70 text-[11px] leading-tight block mt-0.5">
+                        Please sign in or register before completing your purchase to allocate specimens to your collector account.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('signin', () => setIsCheckingOut(true), 'Sign in to complete your purchase')}
+                    className="w-full py-4 rounded-full bg-gradient-to-r from-[#8A1538] to-[#5C1422] text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-xl"
+                  >
+                    <Lock className="w-3.5 h-3.5 text-[#ff99ac]" /> Sign In / Sign Up to Complete Purchase
+                  </button>
+                </div>
+              ) : !isCheckingOut ? (
+                <div className="space-y-3 pt-2">
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between text-xs font-mono">
+                    <span className="flex items-center gap-2 text-emerald-400">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Collector: <strong className="text-white">{user?.name}</strong></span>
+                    </span>
+                    <span className="text-[10px] text-[#ff99ac] font-bold px-2 py-0.5 rounded bg-white/5 border border-white/10 uppercase">
+                      VIP {user?.vip_tier || 'Tier I'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCheckingOut(true)}
+                    className="w-full py-4 rounded-full bg-gradient-to-r from-[#8A1538] to-[#5C1422] text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all flex items-center justify-center gap-2 shadow-xl"
+                  >
+                    Proceed to Allocation Dispatch <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between text-xs font-mono">
+                  <span className="flex items-center gap-2 text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Verified: <strong className="text-white">{user?.name}</strong></span>
+                  </span>
+                  <span className="text-[10px] text-[#ff99ac] font-bold">DISPATCH READY</span>
+                </div>
               )}
             </div>
           </div>

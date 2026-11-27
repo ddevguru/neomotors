@@ -32,7 +32,7 @@ export function HeroRevealSection({
 
   return (
     <section
-      className={`relative pt-12 pb-16 sm:pt-16 sm:pb-24 md:pt-24 md:pb-32 px-4 sm:px-6 md:px-12 overflow-hidden border-b border-white/10 ${className}`}
+      className={`relative pt-6 pb-8 sm:pt-9 sm:pb-10 md:pt-12 md:pb-12 px-4 sm:px-6 md:px-10 overflow-hidden border-b border-white/10 ${className}`}
     >
       {/* Ambient radial glows */}
       <div

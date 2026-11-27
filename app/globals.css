@@ -108,20 +108,22 @@ a.btn-pill-white svg {
   stroke: #000000 !important;
 }
 
-/* Ensure no inner span or text wrapper inside ANY button has border, background, or outline */
+/* Ensure no inner span, div, em, or text wrapper inside ANY button has border, background, or outline */
 .btn-primary-burgundy span,
 .btn-secondary-dark span,
 .btn-pill-white span,
 .btn-primary-burgundy > *,
 .btn-secondary-dark > *,
 .btn-pill-white > *,
+button *,
 button span,
+a.button *,
 a.button span,
-a span.btn-inner {
+a span.btn-inner,
+[role="button"] * {
   border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
   outline: none !important;
+  box-shadow: none !important;
 }
 
 
@@ -906,7 +908,6 @@ a span.btn-inner {
 .collection-section {
   background: var(--paper);
   position: relative;
-  overflow: hidden;
   padding: 64px 6vw 76px;
 }
 

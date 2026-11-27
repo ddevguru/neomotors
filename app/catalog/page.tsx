@@ -1,13 +1,15 @@
 'use client'
 
-import React, { useState, useMemo, Suspense } from 'react'
+import React, { useState, useMemo, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Filter, Search, ArrowRight, Heart, ShoppingBag, Sparkles, Check, X, SlidersHorizontal } from 'lucide-react'
 import { Navbar } from '@/components/ui/navbar'
 import { CinematicFooter } from '@/components/ui/motion-footer'
+import { Tilt3DCard } from '@/components/ui/tilt-3d-card'
 import { PRODUCTS, COLLECTIONS, BRANDS, Product } from '@/lib/data'
+import { getProducts } from '@/lib/api'
 import { useStore } from '@/context/store-context'
 
 function CatalogContent() {
@@ -15,6 +17,9 @@ function CatalogContent() {
   const initialBrand = searchParams.get('brand') || 'all'
   const initialCollection = searchParams.get('collection') || 'all'
   const initialFilter = searchParams.get('filter') || 'all'
+
+  const [productsList, setProductsList] = useState<Product[]>(PRODUCTS)
+  const [collectionsList, setCollectionsList] = useState(COLLECTIONS)
 
   const [selectedBrand, setSelectedBrand] = useState<string>(initialBrand)
   const [selectedCollection, setSelectedCollection] = useState<string>(initialCollection)
@@ -25,9 +30,25 @@ function CatalogContent() {
 
   const { addToCart, toggleWishlist, isWishlisted } = useStore()
 
+  useEffect(() => {
+    // Live products and categories from MySQL database
+    getProducts().then((data) => {
+      if (data && data.length > 0) setProductsList(data)
+    })
+
+    fetch('/api/collections')
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          setCollectionsList(json.data)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
   // Filter & Sort Logic
   const filteredProducts = useMemo(() => {
-    let result = [...PRODUCTS]
+    let result = [...productsList]
 
     // Brand filter
     if (selectedBrand !== 'all') {
@@ -90,35 +111,35 @@ function CatalogContent() {
     <div className="min-h-screen bg-[#0c090b] text-[#f5f2eb] font-sans selection:bg-[#ff99ac] selection:text-black">
       <Navbar />
 
-      {/* Catalog Header */}
-      <section className="relative pt-12 sm:pt-16 pb-12 sm:pb-16 px-4 sm:px-6 md:px-12 border-b border-white/10 overflow-hidden bg-gradient-to-b from-[#140f12] to-[#0c090b]">
+      {/* Compact Catalog Header */}
+      <section className="relative pt-6 sm:pt-8 pb-5 sm:pb-6 px-4 sm:px-6 md:px-10 border-b border-white/10 overflow-hidden bg-gradient-to-b from-[#140f12] to-[#0c090b]">
         <div className="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none opacity-40" />
-        <div className="relative z-10 max-w-7xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
+        <div className="relative z-10 max-w-7xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-5">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1 rounded-full bg-white/5 border border-[#ff99ac]/30 mb-3 sm:mb-4 backdrop-blur-md">
-              <Sparkles className="w-3.5 h-3.5 text-[#ff99ac]" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-[#ff99ac]/30 mb-2 backdrop-blur-md">
+              <Sparkles className="w-3 h-3 text-[#ff99ac]" />
               <span className="text-[9px] sm:text-[10px] font-mono tracking-widest text-[#ff99ac] font-bold uppercase">
                 OFFICIAL SPECIMEN ARCHIVE • 1:64 SCALE
               </span>
             </div>
-            <h1 className="text-3xl sm:text-4xl md:text-6xl font-extrabold uppercase font-[family-name:var(--font-heading)] tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold uppercase font-[family-name:var(--font-heading)] tracking-tight text-white">
               The Collector&apos;s <span className="text-[#ff99ac] italic lowercase font-[family-name:var(--font-accent)] font-normal">Catalog.</span>
             </h1>
-            <p className="text-xs sm:text-sm md:text-base text-white/60 mt-2 max-w-xl">
-              Authentic diecast zinc alloy and resin specimens from licensed motorsport archives and iconic road car marques.
+            <p className="text-xs sm:text-sm text-white/60 mt-1 max-w-xl">
+              Authentic diecast models across Hot Wheels, Matchbox &amp; Mini GT — hover any card for 3D view.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <span className="text-xs font-mono text-white/50">
-              ALLOCATED SPECIMENS: <strong className="text-white">{filteredProducts.length}</strong>
+              MODELS: <strong className="text-white">{filteredProducts.length}</strong>
             </span>
           </div>
         </div>
       </section>
 
       {/* Main Catalog Body */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 py-8 sm:py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 py-6 sm:py-8">
         {/* Controls Bar: Search, Quick Pills, Mobile Filter Trigger */}
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 mb-6 sm:mb-8 pb-6 border-b border-white/10">
           {/* Search Input */}
@@ -153,7 +174,7 @@ function CatalogContent() {
             >
               All Themes
             </button>
-            {COLLECTIONS.map((c) => (
+            {collectionsList.map((c) => (
               <button
                 key={c.id}
                 onClick={() => setSelectedCollection(c.id)}
@@ -225,15 +246,15 @@ function CatalogContent() {
                   }`}
                 >
                   <span>All Marques</span>
-                  <span>{PRODUCTS.length}</span>
+                  <span>{productsList.length}</span>
                 </button>
                 {BRANDS.map((b) => {
-                  const count = PRODUCTS.filter((p) => p.brand.toLowerCase() === b.name.toLowerCase()).length
+                  const count = productsList.filter((p) => p.brand.toLowerCase() === b.name.toLowerCase()).length
                   const isSelected = selectedBrand.toLowerCase() === b.name.toLowerCase()
 
                   return (
                     <button
-                      key={b.slug}
+                      key={b.slug || b.name}
                       onClick={() => setSelectedBrand(isSelected ? 'all' : b.name)}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-mono text-left transition-colors ${
                         isSelected
@@ -293,44 +314,55 @@ function CatalogContent() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProducts.map((product) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+                {filteredProducts.map((product, idx) => {
                   const liked = isWishlisted(product.id)
+                  const isLocalCard = typeof product.image === 'string' && product.image.startsWith('/images/products/')
 
                   return (
-                    <div
+                    <Tilt3DCard
                       key={product.id}
-                      className="group rounded-2xl bg-[#141013] border border-white/10 hover:border-[#ff99ac]/40 transition-all overflow-hidden flex flex-col justify-between shadow-xl"
+                      index={idx}
+                      className="flex flex-col justify-between"
                     >
-                      {/* Image Frame */}
-                      <div className="relative aspect-[16/11] overflow-hidden bg-black/60">
+                      {/* 3D Image Frame */}
+                      <div
+                        style={{ transform: 'translateZ(24px)', transformStyle: 'preserve-3d' }}
+                        className="relative aspect-[4/3] overflow-hidden bg-[#090708] border-b border-white/10"
+                      >
                         <img
                           src={product.image}
                           alt={product.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                          className={`w-full h-full transition-transform duration-500 group-hover:scale-105 ${
+                            isLocalCard ? 'object-contain p-2 drop-shadow-[0_12px_20px_rgba(0,0,0,0.85)]' : 'object-cover'
+                          }`}
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-50" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-55 pointer-events-none" />
 
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/70 border border-white/10 text-[9px] font-mono tracking-widest text-[#ff99ac] font-bold uppercase backdrop-blur-md">
+                        <span
+                          style={{ transform: 'translateZ(34px)' }}
+                          className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/80 border border-white/10 text-[9px] font-mono tracking-widest text-[#ff99ac] font-bold uppercase backdrop-blur-md max-w-[75%] truncate"
+                        >
                           {product.tag}
                         </span>
 
                         <button
                           onClick={() => toggleWishlist(product.id)}
                           aria-label="Wishlist toggle"
-                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 border border-white/20 flex items-center justify-center text-white transition-all backdrop-blur-md"
+                          style={{ transform: 'translateZ(36px)' }}
+                          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 flex items-center justify-center text-white transition-all backdrop-blur-md z-30"
                         >
                           <Heart className={`w-3.5 h-3.5 ${liked ? 'fill-[#ff99ac] text-[#ff99ac]' : 'text-white'}`} />
                         </button>
 
-                        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] font-mono text-white/60">
+                        <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-[10px] font-mono text-white/70 pointer-events-none">
                           <span>{product.brand}</span>
                           <span>{product.scale}</span>
                         </div>
                       </div>
 
                       {/* Info & CTA */}
-                      <div className="p-4 flex-1 flex flex-col justify-between">
+                      <div style={{ transform: 'translateZ(16px)' }} className="p-4 flex-1 flex flex-col justify-between">
                         <div>
                           <span className="text-[10px] font-mono uppercase tracking-widest text-white/40 block">
                             {product.collectionName}
@@ -368,7 +400,7 @@ function CatalogContent() {
                           </Link>
                         </div>
                       </div>
-                    </div>
+                    </Tilt3DCard>
                   )
                 })}
               </div>

@@ -9,47 +9,7 @@ import ScrollMorphHero from '@/components/ui/scroll-morph-hero'
 import { CinematicFooter } from '@/components/ui/motion-footer'
 import { Navbar } from '@/components/ui/navbar'
 import { useStore } from '@/context/store-context'
-import { PRODUCTS, BRANDS } from '@/lib/data'
-
-const products = [
-  { name: 'Porsche 911 GT3 RS', brand: 'MINI GT', price: '₹1,899', image: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=900&q=85', tag: 'EDITORIAL PICK' },
-  { name: 'Mercedes-Benz 300 SL', brand: 'TARMAC WORKS', price: '₹2,450', image: 'https://images.unsplash.com/photo-1553440569-bcc63803a83d?auto=format&fit=crop&w=900&q=85', tag: 'LIMITED EDITION' },
-  { name: 'Lamborghini Countach', brand: 'BBURAGO', price: '₹1,299', image: 'https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?auto=format&fit=crop&w=900&q=85', tag: 'NEW ARRIVAL' },
-  { name: 'Nissan Skyline GT-R', brand: 'POP RACE', price: '₹2,150', image: 'https://images.unsplash.com/photo-1511919884226-fd3cad34687c?auto=format&fit=crop&w=900&q=85', tag: 'COLLECTOR SERIES' },
-]
-
-const collections = [
-  {
-    number: '01',
-    id: 'european-icons',
-    tag: 'CONTINENTAL PRESTIGE',
-    badge: '12 ARCHIVE MODELS',
-    title: 'European Icons',
-    marques: 'Porsche • Ferrari • BMW • Mercedes',
-    copy: 'Stuttgart, Maranello & Sant’Agata Bolognese silhouette perfection.',
-    image: 'https://images.unsplash.com/photo-1614162692292-7ac56d7f7f1e?auto=format&fit=crop&w=1200&q=85',
-  },
-  {
-    number: '02',
-    id: 'jdm-legends',
-    tag: 'MIDNIGHT TOKYO',
-    badge: '16 CULT EDITIONS',
-    title: 'JDM Legends',
-    marques: 'Skyline GT-R • RX-7 FD • Supra • NSX',
-    copy: 'Precision rev-limit folklore and Kanagawa midnight touge mastery.',
-    image: 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=1200&q=85',
-  },
-  {
-    number: '03',
-    id: 'detroit-muscle',
-    tag: 'DETROIT STEEL',
-    badge: '10 V8 LEGENDS',
-    title: 'American Muscle',
-    marques: 'Shelby GT500 • Corvette Stingray • Charger',
-    copy: 'Raw big-block displacement, fastback muscle, and dragstrip provenance.',
-    image: 'https://images.unsplash.com/photo-1584345604476-8ec5e12e42dd?auto=format&fit=crop&w=1200&q=85',
-  },
-]
+import { COLLECTIONS, Collection, PRODUCTS, Product, BRANDS } from '@/lib/data'
 
 const brands = ['HOT WHEELS', 'MATCHBOX', 'MAJORETTE', 'BBURAGO', 'TOMICA', 'MINI GT', 'TARMAC WORKS', 'POP RACE', 'KINSMART']
 
@@ -87,6 +47,36 @@ export default function Page() {
   const { scrollYProgress: pageScrollProgress } = useScroll()
   const scrollIndicatorX = useSpring(pageScrollProgress, { stiffness: 140, damping: 28, restDelta: 0.001 })
   const watermarkY = useTransform(pageScrollProgress, [0, 1], ['0%', '35%'])
+
+  // Dynamic database-driven collections and products with instant fallback
+  const [collections, setCollections] = useState<Collection[]>(COLLECTIONS.slice(0, 3))
+  const [products, setProducts] = useState<Product[]>(PRODUCTS.slice(0, 4))
+
+  useEffect(() => {
+    let isMounted = true
+    fetch('/api/collections')
+      .then((res) => res.json())
+      .then((json) => {
+        if (isMounted && json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          setCollections(json.data.slice(0, 3))
+        }
+      })
+      .catch(() => {})
+
+    fetch('/api/products')
+      .then((res) => res.json())
+      .then((json) => {
+        if (isMounted && json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          const featured = json.data.filter((p: any) => p.is_featured || p.isFeatured)
+          setProducts(featured.length >= 4 ? featured.slice(0, 4) : json.data.slice(0, 4))
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   useEffect(() => {
     const magnetic = gsap.utils.toArray<HTMLElement>('[data-magnetic]')
@@ -318,10 +308,10 @@ export default function Page() {
       <section className="collection-section section-pad" id="collections">
         <motion.div
           className="section-kicker"
-          initial={{ opacity: 0, y: 24, filter: 'blur(4px)' }}
-          whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0.3, y: 15 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "120px" }}
+          transition={{ duration: 0.8 }}
         >
           <strong>03</strong>
           <span>CURATED EDITIONS</span>
@@ -331,14 +321,14 @@ export default function Page() {
         <div className="collection-header">
           <motion.div
             className="collection-editorial"
-            initial={{ opacity: 0, y: 45, filter: 'blur(6px)' }}
-            whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0.3, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "120px" }}
+            transition={{ duration: 0.9 }}
           >
             <div className="collection-badge">
               <span className="badge-dot" />
-              <span>LIMITED RUN ARCHIVE • 38 SPECIMENS</span>
+              <span>LIMITED RUN ARCHIVE • 25 SPECIMENS</span>
             </div>
             <p className="eyebrow">EXPLORE THE ARCHIVE</p>
             <h2 className="collection-title">
@@ -351,10 +341,10 @@ export default function Page() {
 
           <motion.div
             className="collection-header-meta"
-            initial={{ opacity: 0, y: 45, filter: 'blur(6px)' }}
-            whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 1.4, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0.3, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "120px" }}
+            transition={{ duration: 0.9, delay: 0.1 }}
           >
             <div className="collection-meta-strip">
               <div className="meta-strip-item">
@@ -377,13 +367,13 @@ export default function Page() {
 
             <div className="collection-pill-tabs">
               <Link href="/collections/european-icons" className="collection-pill-tab active">
-                <span>01</span> European Icons <em>12</em>
+                <span>01</span> European Icons <em>10</em>
               </Link>
               <Link href="/collections/jdm-legends" className="collection-pill-tab">
-                <span>02</span> JDM Midnight <em>16</em>
+                <span>02</span> JDM Midnight <em>8</em>
               </Link>
               <Link href="/collections/detroit-muscle" className="collection-pill-tab">
-                <span>03</span> Detroit Muscle <em>10</em>
+                <span>03</span> Detroit Muscle <em>7</em>
               </Link>
             </div>
           </motion.div>
@@ -392,18 +382,18 @@ export default function Page() {
         <div className="collection-grid perspective-container">
           {collections.map((collection, index) => (
             <motion.div
-              key={collection.number}
+              key={collection.id || collection.number}
               className={`collection-card card-${index + 1}`}
-              initial={{ opacity: 0, y: 55, filter: 'blur(8px)', scale: 0.96 }}
-              whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)', scale: 1 }}
-              viewport={{ once: true, amount: 0.15 }}
+              initial={{ opacity: 0.35, y: 20, scale: 0.98 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, margin: "120px" }}
               whileHover={{
                 y: -10,
                 rotateX: 4,
                 rotateY: index === 0 ? 3 : index === 1 ? -2 : 3,
                 scale: 1.015,
               }}
-              transition={{ duration: 1.35, delay: index * 0.18, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.85, delay: index * 0.12 }}
             >
               <Link href={`/collections/${collection.id}`} className="block w-full h-full text-inherit">
                 <img src={collection.image} alt={collection.title} />
@@ -445,50 +435,50 @@ export default function Page() {
         </div>
         <div className="product-grid perspective-container">
           {products.map((product, index) => {
-            const productData = PRODUCTS[index] || PRODUCTS[0]
-            const liked = isWishlisted(productData.id)
+            const liked = isWishlisted(product.id)
+            const priceDisplay = product.priceFormatted || (typeof product.price === 'number' ? `₹${product.price.toLocaleString('en-IN')}` : product.price)
 
             return (
               <motion.article
                 className="product-card"
-                key={product.name}
-                initial={{ opacity: 0, y: 45, filter: 'blur(6px)' }}
-                whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                viewport={{ once: true, amount: 0.15 }}
+                key={product.id || product.slug || product.name}
+                initial={{ opacity: 0.35, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "120px" }}
                 whileHover={{
                   y: -8,
                   rotateX: 3,
                   rotateY: index % 2 === 0 ? 2 : -2,
                   scale: 1.015,
                 }}
-                transition={{ duration: 1.25, delay: index * 0.12, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: 0.8, delay: index * 0.1 }}
               >
                 <div className="product-image">
-                  <Link href={`/product/${productData.slug}`} className="block w-full h-full">
+                  <Link href={`/product/${product.slug}`} className="block w-full h-full">
                     <img src={product.image} alt={product.name} />
                   </Link>
                   <span className="product-tag">{product.tag}</span>
                   <button
                     className={`like-button ${liked ? 'liked' : ''}`}
-                    onClick={() => toggleWishlist(productData.id)}
+                    onClick={() => toggleWishlist(product.id)}
                     aria-label="Add to wishlist"
                   >
                     <Heart className={liked ? 'fill-[#ff99ac] text-[#ff99ac]' : ''} />
                   </button>
                   <div className="quick-add">
-                    <button onClick={() => addToCart(productData, 1)}>Add to collection <ArrowRight /></button>
+                    <button onClick={() => addToCart(product, 1)}>Add to collection <ArrowRight /></button>
                   </div>
                 </div>
                 <div className="product-info">
                   <div>
                     <p className="product-brand">{product.brand}</p>
                     <h3>
-                      <Link href={`/product/${productData.slug}`} className="hover:text-[#ff99ac] transition-colors">
+                      <Link href={`/product/${product.slug}`} className="hover:text-[#ff99ac] transition-colors">
                         {product.name}
                       </Link>
                     </h3>
                   </div>
-                  <strong>{product.price}</strong>
+                  <strong>{priceDisplay}</strong>
                 </div>
               </motion.article>
             )
